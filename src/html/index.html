@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>中华人民共和国</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    font-family: Georgia, 'Times New Roman', serif;
+  }
+
+  .clock {
+    position: relative;
+    width: 80vmin;
+    height: 80vmin;
+    border-radius: 50%;
+    border: 0.6vmin solid #d4c5a0;
+    box-shadow:
+      inset 0 0 0 0.4vmin #000,
+      inset 0 0 0 0.8vmin #d4c5a0;
+  }
+
+  .tick {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    margin-left: -0.12vmin;
+    width: 0.24vmin;
+    height: 2vmin;
+    background: #d4c5a0;
+    transform-origin: 50% 40vmin;
+    border-radius: 0.12vmin;
+  }
+  .tick.hour {
+    width: 0.45vmin;
+    height: 2.8vmin;
+    margin-left: -0.225vmin;
+    transform-origin: 50% 40vmin;
+  }
+
+  .number {
+    position: absolute;
+    width: 0;
+    height: 0;
+    font-size: 4.2vmin;
+    color: #d4c5a0;
+    font-weight: normal;
+    text-align: center;
+    line-height: 1;
+  }
+  .number span {
+    display: block;
+    transform: translate(-50%, -50%);
+  }
+
+  .badge {
+    position: absolute;
+    top: 20%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 14vmin;
+    height: 14vmin;
+    object-fit: contain;
+  }
+
+  .flag {
+    position: absolute;
+    bottom: 18%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 16vmin;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .text-center {
+    position: absolute;
+    top: 56%;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    color: #d4c5a0;
+    white-space: nowrap;
+  }
+
+  .label {
+    font-size: 2.2vmin;
+    letter-spacing: 0.6vmin;
+    margin-bottom: 0.5vmin;
+  }
+
+  .digital-time {
+    font-size: 2.8vmin;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 0.2vmin;
+    margin-bottom: 0.3vmin;
+  }
+
+  .digital-date {
+    font-size: 1.6vmin;
+    font-style: italic;
+    color: #a09880;
+    letter-spacing: 0.1vmin;
+  }
+
+  .hands {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hand {
+    position: absolute;
+    bottom: 50%;
+    left: 50%;
+    transform-origin: bottom center;
+  }
+
+  .hand.hour {
+    width: 0.8vmin;
+    height: 18vmin;
+    margin-left: -0.4vmin;
+    background: #d4c5a0;
+    border-radius: 0.4vmin;
+    z-index: 3;
+  }
+
+  .hand.minute {
+    width: 0.55vmin;
+    height: 24vmin;
+    margin-left: -0.275vmin;
+    background: #d4c5a0;
+    border-radius: 0.3vmin;
+    z-index: 4;
+  }
+
+  .hand.second {
+    width: 0.2vmin;
+    height: 28vmin;
+    margin-left: -0.1vmin;
+    background: #d4c5a0;
+    z-index: 5;
+  }
+
+  .center-pivot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2vmin;
+    height: 2vmin;
+    margin: -1vmin 0 0 -1vmin;
+    background: #d4c5a0;
+    border-radius: 50%;
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+<div class="clock">
+  <div class="ticks" id="ticks"></div>
+  <div class="numbers" id="numbers"></div>
+
+  <img class="badge" src="../assets/badge.png" alt="国徽">
+  <img class="flag" src="../assets/flag.png" alt="国旗">
+
+  <div class="text-center">
+    <div class="label">中华人民共和国</div>
+    <div class="digital-time" id="digital-time">00:00:00</div>
+    <div class="digital-date" id="digital-date"></div>
+  </div>
+
+  <div class="hands">
+    <div class="hand hour" id="hour"></div>
+    <div class="hand minute" id="minute"></div>
+    <div class="hand second" id="second"></div>
+  </div>
+  <div class="center-pivot"></div>
+</div>
+
+<script>
+(function () {
+  var ticksEl = document.getElementById('ticks');
+  var numsEl = document.getElementById('numbers');
+  for (var i = 0; i < 60; i++) {
+    var t = document.createElement('div');
+    t.className = 'tick' + (i % 5 === 0 ? ' hour' : '');
+    t.style.transform = 'rotate(' + (i * 6) + 'deg)';
+    ticksEl.appendChild(t);
+  }
+  var nums = [12,1,2,3,4,5,6,7,8,9,10,11];
+  var radius = 31;
+  for (var i = 0; i < 12; i++) {
+    var angle = (i * 30 - 90) * Math.PI / 180;
+    var n = document.createElement('div');
+    n.className = 'number';
+    n.style.left = 'calc(50% + ' + (Math.cos(angle) * radius) + 'vmin)';
+    n.style.top = 'calc(50% + ' + (Math.sin(angle) * radius) + 'vmin)';
+    n.innerHTML = '<span>' + nums[i] + '</span>';
+    numsEl.appendChild(n);
+  }
+
+  var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var hourEl = document.getElementById('hour');
+  var minuteEl = document.getElementById('minute');
+  var secondEl = document.getElementById('second');
+  var timeEl = document.getElementById('digital-time');
+  var dateEl = document.getElementById('digital-date');
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function tick() {
+    var now = new Date();
+    var h = now.getHours(), m = now.getMinutes(), s = now.getSeconds(), ms = now.getMilliseconds();
+    var sd = s + ms / 1000;
+    var md = m + sd / 60;
+    var hd = (h % 12) + md / 60;
+    secondEl.style.transform = 'rotate(' + (sd * 6) + 'deg)';
+    minuteEl.style.transform = 'rotate(' + (md * 6) + 'deg)';
+    hourEl.style.transform = 'rotate(' + (hd * 30) + 'deg)';
+    timeEl.textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
+    dateEl.textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
