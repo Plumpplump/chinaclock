@@ -186,5 +186,3 @@ class ClockView:
 
         self._text_time.value = model.time_str
         self._text_date.value = model.date_str
-
-        self.canvas.update()

@@ -4,82 +4,65 @@
 #
 # ARCHITECTURE OVERVIEW
 # ---------------------
-# This app uses the Model-View-Controller (MVC) pattern:
+# This app uses the Model-View-Controller (MVC) pattern with 4 views:
 #
-#   Model  (model/clock_model.py)  — Stores time data, calculates hand angles
-#   View   (view/clock_view.py)    — Draws the clock face, hands, images, text
-#   Controller (controller/clock_controller.py) — Wires Model + View together
+#   Clock        — Analog clock face with hands (existing)
+#   World Clock  — Multiple timezone clocks in a scrollable list
+#   Timer        — Countdown timer with user-set hours/minutes/seconds
+#   Stopwatch    — Elapsed time tracker with lap recording
 #
-#   main.py (this file) — Entry point: creates the Flet page, instantiates
-#                          the Controller, and kicks off the async update loop.
+# Each feature has its own MVC triplet:
+#
+#   model/       — Data logic (time calculations, state)
+#   view/        — UI drawing (Canvas, Text, Buttons)
+#   controller/  — Async loop connecting model ↔ view
+#
+# main.py (this file) — Common entry point:
+#   - Creates the Flet page
+#   - Sets up NavigationBar at bottom (mobile) or NavigationRail at side (PC)
+#   - Swaps content area when user taps a nav destination
+#   - Only the active controller's async loop runs
+#
+# NAVIGATION
+# ----------
+#   - On narrow screens (< 600px): ft.NavigationBar at bottom (standard mobile)
+#   - On wide screens (>= 600px): ft.NavigationRail on left side (desktop)
+#   - ft.SafeArea wraps content to avoid notch/status bar on mobile
 #
 # HOW THE CLOCK FACE IS DRAWN
 # ---------------------------
-# The View uses Flet's cv.Canvas, which lets you draw shapes procedurally.
-# When the window first appears (or is resized), on_resize fires and calls
-# _build_shapes(), which builds the entire clock face as a list of shapes:
-#
-#   1. Two concentric cv.Circle strokes create the gold double-ring border.
-#   2. 60 cv.Line tick marks are placed around the ring using polar math:
-#        - Every 5th tick (hour mark) is thicker and longer.
-#        - The other 55 ticks are thin minute marks.
-#      Polar math: for an angle θ (0°=12 o'clock, clockwise),
-#        x = cx + r × cos(θ − 90°)
-#        y = cy + r × sin(θ − 90°)
-#   3. Twelve cv.Text shapes place the numbers 1–12 at the correct
-#      positions around the dial using the same polar formula.
-#   4. cv.Image shapes render badge.png (emblem) and flag.png (flag).
-#   5. cv.Text shapes render "中华人民共和国", the digital time, and date.
-#   6. Three cv.Line shapes represent the hour, minute, and second hands.
-#      Each hand is a line from the center (cx, cy) to a point calculated
-#      from its current angle — see below.
-#   7. A small cv.Circle at the center is the pivot dot.
+#   See clock_view.py — uses cv.Canvas with polar math for tick marks,
+#   numbers, hands, badge, and flag images.
 #
 # HOW THE HANDS MOVE
 # ------------------
-# Every 0.2 seconds (5 FPS), the async loop in ClockController.start() runs:
-#
-#   1. model.update() reads datetime.now() and computes:
-#        second_angle = (seconds + ms/1000) × 6     → 0°–360° per minute
-#        minute_angle = (minutes + seconds/60) × 6   → 0°–360° per hour
-#        hour_angle   = ((hours%12) + minutes/60) × 30 → 0°–360° per 12 hours
-#
-#   2. view.update_clock(model) swaps only the x2, y2 endpoints of the
-#      three hand lines (hour, minute, second) using the polar formula.
-#      It also updates the digital time and date text strings.
-#
-#   3. canvas.update() pushes only the canvas changes to the Flet frontend
-#      for rendering (not the entire page — this is efficient).
-#
-# MODEL ↔ VIEW INTERACTION
-# -------------------------
-# The Model never knows about the View. It only computes data.
-# The View never reads the clock directly — it receives a Model instance
-# and pulls the values it needs (angles, strings).
-# The Controller owns both and orchestrates the update cycle:
-#
-#   Controller.start() ─── loop ──→ model.update()
-#                                     ↓
-#                                  view.update_clock(model)
-#                                     ↓
-#                                  canvas.update()
+#   Every 0.2s (5 FPS), controller.start() runs:
+#     1. model.update() — reads datetime.now(), computes angles
+#     2. view.update_clock(model) — swaps hand endpoints + text
+#     3. canvas.update() — pushes to Flet frontend
 #
 # FILE STRUCTURE
 # --------------
 #   src/
 #   ├── main.py                      ← You are here
 #   ├── model/
-#   │   ├── __init__.py
-#   │   └── clock_model.py           ← Time data + angle math
+#   │   ├── clock_model.py           ← Analog clock data
+#   │   ├── world_clock_model.py     ← Multiple timezone data
+#   │   ├── timer_model.py           ← Countdown logic
+#   │   └── stopwatch_model.py       ← Elapsed time + laps
 #   ├── view/
-#   │   ├── __init__.py
-#   │   └── clock_view.py            ← Canvas drawing + hand updates
+#   │   ├── clock_view.py            ← Canvas clock face
+#   │   ├── world_clock_view.py      ← City list + times
+#   │   ├── timer_view.py            ← Input fields + countdown
+#   │   └── stopwatch_view.py        ← Display + lap list
 #   ├── controller/
-#   │   ├── __init__.py
-#   │   └── clock_controller.py      ← Async loop connecting Model & View
+#   │   ├── clock_controller.py      ← Clock async loop
+#   │   ├── world_clock_controller.py← World clock async loop
+#   │   ├── timer_controller.py      ← Timer async loop
+#   │   └── stopwatch_controller.py  ← Stopwatch async loop
 #   └── assets/
-#       ├── badge.png                ← National emblem image
-#       └── flag.png                 ← Chinese flag image
+#       ├── badge.png                ← National emblem
+#       └── flag.png                 ← Chinese flag
 #
 # =============================================================================
 
@@ -87,21 +70,93 @@ import asyncio
 import flet as ft
 
 from controller.clock_controller import ClockController
+from controller.timer_controller import TimerController
+from controller.stopwatch_controller import StopwatchController
+from controller.world_clock_controller import WorldClockController
+
+GOLD = "#d4c5a0"
+DARK_BG = "#000000"
+NAV_BG = "#1a1a1a"
 
 
 def main(page: ft.Page):
     page.title = "中华人民共和国"
-    page.bgcolor = "#000000"
+    page.bgcolor = DARK_BG
     page.padding = 0
-    page.window.width = 800
-    page.window.height = 800
-    page.window.min_width = 400
-    page.window.min_height = 400
-    page.vertical_alignment = ft.MainAxisAlignment.CENTER
-    page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
 
-    controller = ClockController(page)
-    asyncio.create_task(controller.start())
+    # --- Build all controllers (each owns its model + view) ---
+    clock_ctrl = ClockController(page)
+    world_clock_ctrl = WorldClockController(page)
+    timer_ctrl = TimerController(page)
+    stopwatch_ctrl = StopwatchController(page)
+
+    controllers = [clock_ctrl, world_clock_ctrl, timer_ctrl, stopwatch_ctrl]
+
+    # --- Content area that swaps views ---
+    content_area = ft.Container(expand=True)
+
+    # --- Track which view is active ---
+    active_index = [0]
+
+    def switch_view(index):
+        """Swap content and manage controller loops."""
+        active_index[0] = index
+        for i, ctrl in enumerate(controllers):
+            ctrl.active = (i == index)
+        views = [
+            clock_ctrl.view.canvas,
+            world_clock_ctrl.view.build(),
+            timer_ctrl.view.build(),
+            stopwatch_ctrl.view.build(),
+        ]
+        content_area.content = ft.SafeArea(
+            expand=True,
+            content=views[index],
+        )
+        page.update()
+
+    # --- Navigation change handler ---
+    def on_nav_change(e):
+        switch_view(e.control.selected_index)
+
+    # --- Bottom NavigationBar (mobile / narrow layout) ---
+    page.navigation_bar = ft.NavigationBar(
+        selected_index=0,
+        bgcolor=NAV_BG,
+        indicator_color=GOLD,
+        label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW,
+        destinations=[
+            ft.NavigationBarDestination(
+                icon=ft.Icons.ACCESS_TIME_OUTLINED,
+                selected_icon=ft.Icons.ACCESS_TIME,
+                label="Clock",
+            ),
+            ft.NavigationBarDestination(
+                icon=ft.Icons.LANGUAGE_OUTLINED,
+                selected_icon=ft.Icons.LANGUAGE,
+                label="World Clock",
+            ),
+            ft.NavigationBarDestination(
+                icon=ft.Icons.HOURGLASS_TOP_OUTLINED,
+                selected_icon=ft.Icons.HOURGLASS_TOP,
+                label="Timer",
+            ),
+            ft.NavigationBarDestination(
+                icon=ft.Icons.TIMER_OUTLINED,
+                selected_icon=ft.Icons.TIMER,
+                label="Stopwatch",
+            ),
+        ],
+        on_change=on_nav_change,
+    )
+
+    # --- Add content area to page first, then set initial view ---
+    page.add(content_area)
+    switch_view(0)
+
+    # --- Start all controller loops (after page.add so controls exist on page) ---
+    for ctrl in controllers:
+        asyncio.create_task(ctrl.start())
 
 
 ft.run(main)
