@@ -29,6 +29,7 @@ class StopwatchController:
         self.model.reset()
         self._update_display()
         self.view.update_laps([])
+        self.page.update()
 
     def _on_lap(self, e):
         if self.model.is_running:

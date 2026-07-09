@@ -43,6 +43,8 @@ CITIES_AVAILABLE = [
     {"name": "Auckland", "country": "NZ", "flag": "\U0001F1F3\U0001F1FF", "offset": 12},
 ]
 
+ALL_CITIES = CITIES_DEFAULT + CITIES_AVAILABLE
+
 
 class WorldClockModel:
     def __init__(self):
@@ -66,4 +68,4 @@ class WorldClockModel:
 
     def get_available_cities(self):
         current_names = {c["name"] for c in self.cities}
-        return [c for c in CITIES_AVAILABLE if c["name"] not in current_names]
+        return [c for c in ALL_CITIES if c["name"] not in current_names]

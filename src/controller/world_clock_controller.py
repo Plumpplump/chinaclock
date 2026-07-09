@@ -1,13 +1,15 @@
 import asyncio
 import flet as ft
 
-from model.world_clock_model import WorldClockModel
+from model.world_clock_model import WorldClockModel, ALL_CITIES
 from view.world_clock_view import WorldClockView
 
 GOLD = "#d4c5a0"
 GOLD_DIM = "#a09880"
 DARK_BG = "#000000"
 CARD_BG = "#1a1a1a"
+
+STORAGE_KEY = "chinaclock.world_cities"
 
 
 class WorldClockController:
@@ -20,6 +22,28 @@ class WorldClockController:
         self._add_dialog = self._build_add_dialog()
         self.view.build(on_remove=self._on_remove, on_add=self._on_add)
 
+    async def _load_cities(self):
+        try:
+            exists = await self.page.shared_preferences.contains_key(STORAGE_KEY)
+            if exists:
+                saved_names = await self.page.shared_preferences.get(STORAGE_KEY)
+                if saved_names:
+                    city_lookup = {c["name"]: c for c in ALL_CITIES}
+                    self.model.cities = [
+                        city_lookup[name] for name in saved_names if name in city_lookup
+                    ]
+                    self.view.rebuild_cities(self.model.cities)
+                    self.page.update()
+        except Exception:
+            pass
+
+    async def _save_cities(self):
+        try:
+            city_names = [c["name"] for c in self.model.cities]
+            await self.page.shared_preferences.set(STORAGE_KEY, city_names)
+        except Exception:
+            pass
+
     def _build_confirm_dialog(self):
         async def on_yes(e):
             self.page.pop_dialog()
@@ -28,6 +52,7 @@ class WorldClockController:
                 await dismissible.confirm_dismiss(True)
                 self.model.remove_city(dismissible.key)
                 self.view.rebuild_cities(self.model.cities)
+                await self._save_cities()
                 self.page.update()
 
         def on_no(e):
@@ -82,10 +107,11 @@ class WorldClockController:
 
         for city in available:
             def make_on_tap(c=city):
-                def on_tap(e):
+                async def on_tap(e):
                     self.model.add_city(c)
                     self.view.rebuild_cities(self.model.cities)
                     self.page.pop_dialog()
+                    await self._save_cities()
                     self.page.update()
                 return on_tap
 
@@ -107,6 +133,7 @@ class WorldClockController:
         self.page.show_dialog(self._add_dialog)
 
     async def start(self):
+        await self._load_cities()
         while True:
             self.model.update()
             self.view.update_cities(self.model.cities, self.model.times)
